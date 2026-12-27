@@ -316,11 +316,15 @@ void frame_print_regions() {
    */
   int stat = -1;
   do {
+    /* off can be 0 => off-1 results in an underflow */
     uint32_t off  = curr & 31;
-    uint32_t mask = 1 << off;
+    uint32_t mask = 1u << off;
     uint32_t idx  = curr >> 5;
-    int curr_stat = ((frame_bitmap[idx] & mask) >> off) |
-                    ((allocated_bitmap[idx] & mask) >> (off-1));
+
+    int frame_used = (frame_bitmap[idx] & mask) != 0;
+    int frame_allocated = (allocated_bitmap[idx] & mask) != 0;
+
+    int curr_stat = frame_used | (frame_allocated << 1);
 
     if (stat != curr_stat) {
       if (stat >= 0) {
