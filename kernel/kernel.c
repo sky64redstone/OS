@@ -137,7 +137,9 @@ void kmain(uint32_t magic, multiboot_info_t* info) {
    * Detect/register platform devices. Registering this device invokes
    * ps2_keyboard_probe() because the driver is already registered.
    */
-  ps2_bus_init();
+  if (ps2_bus_init() != 0) {
+    kprintf("Failed to Initialize PS/2\n");
+  }
 
   /*
    * Initialize the kernel shell and print the first prompt.

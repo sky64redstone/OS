@@ -250,6 +250,8 @@ static void ps2_keyboard_process_scan_code(struct ps2_keyboard* kb, uint8_t scan
 static enum irq_result ps2_keyboard_irq(
   uint32_t irq, void* dev_id, isr_regs_t* regs
 ) {
+  (void)regs;
+
   struct ps2_keyboard* keyboard = dev_id;
 
   if (keyboard == 0 || irq != keyboard->irq) {
@@ -268,6 +270,10 @@ static enum irq_result ps2_keyboard_irq(
 
   uint8_t scan_code = port_read8(keyboard->data_port);
 
+  if (status & 0xC0) {
+    return IRQ_HANDLED;
+  }
+
   /*
    * Move the existing scan-code/state handling into this function.
    * It must not perform long blocking operations.
@@ -276,8 +282,6 @@ static enum irq_result ps2_keyboard_irq(
     keyboard,
     scan_code
   );
-
-  (void)regs;
 
   return IRQ_HANDLED;
 }
@@ -306,19 +310,19 @@ static int ps2_keyboard_probe(struct device* device) {
    */
   struct ps2_keyboard* keyboard = &keyboard_instance;
 
-  keyboard->device = device;
-  keyboard->data_port = data_resource->start;
+  keyboard->device       = device;
+  keyboard->data_port    = data_resource->start;
   keyboard->command_port = command_resource->start;
-  keyboard->irq = irq_resource->start;
+  keyboard->irq          = irq_resource->start;
 
-  keyboard->state.left_shift = 0;
+  keyboard->state.left_shift  = 0;
   keyboard->state.right_shift = 0;
-  keyboard->state.caps_lock = 0;
-  keyboard->state.left_ctrl = 0;
-  keyboard->state.right_ctrl = 0;
-  keyboard->state.left_alt = 0;
-  keyboard->state.right_alt = 0;
-  keyboard->state.extended = 0;
+  keyboard->state.caps_lock   = 0;
+  keyboard->state.left_ctrl   = 0;
+  keyboard->state.right_ctrl  = 0;
+  keyboard->state.left_alt    = 0;
+  keyboard->state.right_alt   = 0;
+  keyboard->state.extended    = 0;
 
   device_set_data(device, keyboard);
 
