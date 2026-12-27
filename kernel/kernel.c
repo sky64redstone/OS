@@ -43,62 +43,70 @@ void kmain(uint32_t magic, multiboot_info_t* info) {
   kprint(str_welcome);
 
   /* Print out the flags. */
-  kprintf ("flags = 0x%x\n", (unsigned) info->flags);
+  kprintf("flags = 0x%x\n", (unsigned) info->flags);
 
   /* Are mem_* valid? */
   if (CHECK_FLAG (info->flags, 0))
-    kprintf ("mem_lower = %uKB, mem_upper = %uKB\n",
-            (unsigned) info->mem_lower, (unsigned) info->mem_upper);
+    kprintf(
+      "mem_lower = %uKB, mem_upper = %uKB\n",
+      (unsigned) info->mem_lower, (unsigned) info->mem_upper
+    );
 
   /* Is boot_device valid? */
   if (CHECK_FLAG (info->flags, 1))
-    kprintf ("boot_device = 0x%x\n", (unsigned) info->boot_device);
+    kprintf("boot_device = 0x%x\n", (unsigned) info->boot_device);
 
   /* Are mods_* valid? */
-  if (CHECK_FLAG (info->flags, 3))
-  {
+  if (CHECK_FLAG (info->flags, 3)) {
     multiboot_module_t *mod;
     unsigned int i;
 
-    kprintf ("mods_count = %d, mods_addr = 0x%x\n",
-            (int) info->mods_count, (int) info->mods_addr);
-    for (i = 0, mod = (multiboot_module_t *) info->mods_addr;
-         i < info->mods_count;
-    i++, mod++)
-         kprintf (" mod_start = 0x%x, mod_end = 0x%x, cmdline = %s\n",
-                 (unsigned) mod->mod_start,
-                 (unsigned) mod->mod_end,
-                 (char *) mod->cmdline);
+    kprintf(
+      "mods_count = %d, mods_addr = 0x%x\n",
+      (int) info->mods_count, (int) info->mods_addr
+    );
+    for (
+      i = 0, mod = (multiboot_module_t *) info->mods_addr;
+      i < info->mods_count;
+      i++, mod++
+    )
+      kprintf(
+        " mod_start = 0x%x, mod_end = 0x%x, cmdline = %s\n",
+        (unsigned) mod->mod_start,
+        (unsigned) mod->mod_end,
+        (char *) mod->cmdline
+      );
   }
 
   /* Bits 4 and 5 are mutually exclusive! */
-  if (CHECK_FLAG (info->flags, 4) && CHECK_FLAG (info->flags, 5))
-  {
-    kprintf ("Both bits 4 and 5 are set.\n");
+  if (CHECK_FLAG (info->flags, 4) && CHECK_FLAG (info->flags, 5)) {
+    kprintf("Both bits 4 and 5 are set.\n");
     return;
   }
 
   /* Is the symbol table of a.out valid? */
-  if (CHECK_FLAG (info->flags, 4))
-  {
+  if (CHECK_FLAG (info->flags, 4)) {
     multiboot_aout_symbol_table_t *multiboot_aout_sym = &(info->u.aout_sym);
 
-    kprintf ("multiboot_aout_symbol_table: tabsize = 0x%0x, "
-    "strsize = 0x%x, addr = 0x%x\n",
-    (unsigned) multiboot_aout_sym->tabsize,
-            (unsigned) multiboot_aout_sym->strsize,
-            (unsigned) multiboot_aout_sym->addr);
+    kprintf(
+      "multiboot_aout_symbol_table: tabsize = 0x%0x, "
+      "strsize = 0x%x, addr = 0x%x\n",
+      (unsigned) multiboot_aout_sym->tabsize,
+      (unsigned) multiboot_aout_sym->strsize,
+      (unsigned) multiboot_aout_sym->addr
+    );
   }
 
   /* Is the section header table of ELF valid? */
-  if (CHECK_FLAG (info->flags, 5))
-  {
+  if (CHECK_FLAG (info->flags, 5)) {
     multiboot_elf_section_header_table_t *multiboot_elf_sec = &(info->u.elf_sec);
 
-    kprintf ("multiboot_elf_sec: num = %u, size = 0x%x,"
-    " addr = 0x%x, shndx = 0x%x\n",
-    (unsigned) multiboot_elf_sec->num, (unsigned) multiboot_elf_sec->size,
-            (unsigned) multiboot_elf_sec->addr, (unsigned) multiboot_elf_sec->shndx);
+    kprintf(
+      "multiboot_elf_sec: num = %u, size = 0x%x,"
+      " addr = 0x%x, shndx = 0x%x\n",
+      (unsigned) multiboot_elf_sec->num, (unsigned) multiboot_elf_sec->size,
+      (unsigned) multiboot_elf_sec->addr, (unsigned) multiboot_elf_sec->shndx
+    );
   }
 
   memory_init(info);
@@ -206,20 +214,22 @@ static size_t multiboot1_convert_memory_map(
 }
 
 static void memory_init(multiboot_info_t* info) {
-  memory_region_t regions[25];
-  uint32_t region_count = multiboot1_convert_memory_map(
-    info->mmap_addr, info->mmap_length,
-    regions, 25
-  );
+  if (CHECK_FLAG(info->flags, 6)) {
+    memory_region_t regions[25];
+    uint32_t region_count = multiboot1_convert_memory_map(
+      info->mmap_addr, info->mmap_length,
+      regions, 25
+    );
 
-  frame_allocator_init(
-    regions,
-    region_count,
-    (uintptr_t)&__kernel_start,
-                       (uintptr_t)&__kernel_end
-  );
+    frame_allocator_init(
+      regions,
+      region_count,
+      (uintptr_t)&__kernel_start,
+      (uintptr_t)&__kernel_end
+    );
 
-  frame_reserve_range(info->mmap_addr, info->mmap_length);
+    frame_reserve_range(info->mmap_addr, info->mmap_length);
+  }
 
   /*
    * Reserve other bootloader-owned ranges here, including

@@ -43,7 +43,7 @@ Bootloader related code is located in the `boot/` directory.
 
 ### Kernel
 The kernel is located in the `kernel/` directory.
-kmain() is the kernel entry and is implemented in the file kernel/kernel.c
+kmain() is the kernel entry and is implemented in the file `kernel/kernel.c`
 
 ### CPU
 Cpu architecture specific code is located in `cpu/`
@@ -52,6 +52,9 @@ Cpu architecture specific code is located in `cpu/`
 The drivers are located in the `drivers/` directory.</br>
 To register a new driver use the `BUILTIN_DRIVER` macro.
 It will be automatically loaded at runtime.
+
+### Memory Managment
+Memory managment related code is located in `mm/`
 
 ## Third party licenses
 The file boot/multiboot.h contains code copyrighted by
