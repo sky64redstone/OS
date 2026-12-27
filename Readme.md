@@ -49,10 +49,7 @@ kmain() is the kernel entry and is implemented in the file kernel/kernel.c
 Cpu architecture specific code is located in `cpu/`
 
 ### Drivers
-The drivers are located in the `drivers/` directory.<br>
-
-## Third party licenses
-The drivers are located in the `drivers/` directory.
+The drivers are located in the `drivers/` directory.</br>
 To register a new driver use the `BUILTIN_DRIVER` macro.
 It will be automatically loaded at runtime.
 
