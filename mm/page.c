@@ -1,9 +1,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#include "page.h"
-
 #include "kernel/kio.h"
+
+#include "frame_state.h"
+#include "page.h"
 
 /*
  * Page:  block of virtual memory
@@ -316,24 +317,18 @@ void frame_print_regions() {
    */
   int stat = -1;
   do {
-    /* off can be 0 => off-1 results in an underflow */
-    uint32_t off  = curr & 31;
-    uint32_t mask = 1u << off;
-    uint32_t idx  = curr >> 5;
-
-    int frame_used = (frame_bitmap[idx] & mask) != 0;
-    int frame_allocated = (allocated_bitmap[idx] & mask) != 0;
-
-    int curr_stat = frame_used | (frame_allocated << 1);
+    int curr_stat = frame_state_from_bitmaps(
+      frame_bitmap,
+      allocated_bitmap,
+      curr
+    );
 
     if (stat != curr_stat) {
       if (stat >= 0) {
         kprintf(
           "region 0x%08x-0x%08x : %s\n",
           last * PAGE_SIZE, curr * PAGE_SIZE,
-          stat == 0 ? "free" :
-          stat == 1 ? "unavailable" :
-          stat == 2 ? "invalid stat" : "allocated"
+          frame_state_string(stat)
         );
       }
       last = curr;
@@ -345,8 +340,6 @@ void frame_print_regions() {
   kprintf(
     "region 0x%08x-0x%08x : %s\n",
     last * PAGE_SIZE, 0xFFFFFFFF,
-    stat == 0 ? "free" :
-    stat == 1 ? "unavailable" :
-    stat == 2 ? "invalid stat" : "allocated"
+    frame_state_string(stat)
   );
 }

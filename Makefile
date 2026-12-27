@@ -77,7 +77,7 @@ blue=$(shell tput setaf 4)
 purple=$(shell tput setaf 5)
 red=$(shell tput setaf 9)
 
-.PHONY: build run debug clean dis check-tools
+.PHONY: build run debug clean dis check-tools test
 
 ofiles = \
 	$(patsubst %.asm,build/%.asm.o,$(asmfiles)) \
@@ -144,3 +144,17 @@ build/%.asm.o: %.asm
 	$(PRE)mkdir -p $(dir $@)
 	@echo -e "$(yellow)Assembling$(reset) $<..."
 	$(PRE)$(AS) $< -f elf32 -o $@
+
+####################################################
+# TEST (host-side)                                 #
+####################################################
+
+HOST_CC = gcc
+HOST_CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -I. -fsanitize=address,undefined
+
+test: build/tests/frame_state_test
+	$(PRE)./$<
+
+build/tests/frame_state_test: tests/frame_state_test.c mm/frame_state.h
+	$(PRE)mkdir -p $(dir $@)
+	$(PRE)$(HOST_CC) $(HOST_CFLAGS) $< -o $@
