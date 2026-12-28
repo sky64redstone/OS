@@ -286,7 +286,7 @@ static enum irq_result ps2_keyboard_irq(
   return IRQ_HANDLED;
 }
 
-/* TODO temporary global object, because we don't have malloc yet */
+/* FIXME temporary global object, because we don't have malloc yet */
 static struct ps2_keyboard keyboard_instance;
 
 static int ps2_keyboard_probe(struct device* device) {
