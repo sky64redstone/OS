@@ -193,13 +193,12 @@ static int ps2_write_config(uint8_t config) {
 }
 
 /*
- * Initialize and test the PS/2 controller.
+ * Establish a known PS/2 controller configuration.
  *
- * Only the first channel is supported for now.
+ * Disables both ports, flushes pending output and disables
+ * controller interrupts and translation.
  */
-static int ps2_controller_init() {
-  uint8_t response;
-
+static int ps2_controller_setup() {
   /* Disable both PS/2 ports. */
   if (ps2_write_command(PS2_CMD_DISABLE_PORT1) != 0) {
     return -1;
@@ -209,21 +208,22 @@ static int ps2_controller_init() {
     return -1;
   }
 
-  /* Remove potentially stale output data. */
+  /* Flush pending output. */
   if (ps2_flush_output() != 0) {
     return -1;
   }
 
-  /* Read the original controller configuration. */
+  /* Read current configuration. */
   if (ps2_read_config(&ps2_config) != 0) {
     return -1;
   }
 
   /*
-   * Disable both controller interrupts.
-   * Disable translation because we configure the keyboard
-   * explicitly to scan code set 1.
-   * Clear reserved bits 3 and 7.
+   * Disable interrupts and translation.
+   * Clear reserved bits.
+   *
+   * Preserve the clock-disable bits because both ports
+   * were disabled above.
    */
   ps2_config &= (uint8_t)~(
     PS2_CONFIG_IRQ1 |
@@ -233,61 +233,54 @@ static int ps2_controller_init() {
     (1u << 7)
   );
 
-  if (ps2_write_config(ps2_config) != 0) {
+  return ps2_write_config(ps2_config);
+}
+
+/*
+ * Initialize and test the PS/2 controller.
+ *
+ * Only the first channel is supported for now.
+ */
+static int ps2_controller_init(void) {
+  uint8_t response;
+
+  /* Establish initial controller configuration. */
+  if (ps2_controller_setup() != 0) {
     return -1;
   }
 
-  /* Run controller self-test. */
+  /* Test controller. */
   if (ps2_write_command(PS2_CMD_SELF_TEST) != 0) {
     return -1;
   }
 
-  if (ps2_read_output(&response) != 0) {
-    return -1;
-  }
-
-  if (response != 0x55) {
+  if (ps2_read_output(&response) != 0 || response != 0x55) {
     return -1;
   }
 
   /*
-   * The self-test may have reset controller configuration.
-   * Disable both ports again and restore our configuration.
+   * Self-test may have reset controller configuration.
+   * Re-establish our configuration.
    */
-  if (ps2_write_command(PS2_CMD_DISABLE_PORT1) != 0) {
+  if (ps2_controller_setup() != 0) {
     return -1;
   }
 
-  if (ps2_write_command(PS2_CMD_DISABLE_PORT2) != 0) {
-    return -1;
-  }
-
-  if (ps2_write_config(ps2_config) != 0) {
-    return -1;
-  }
-
-  /* Test the first PS/2 interface. */
+  /* Test first PS/2 interface. */
   if (ps2_write_command(PS2_CMD_TEST_PORT1) != 0) {
     return -1;
   }
 
-  if (ps2_read_output(&response) != 0) {
+  if (ps2_read_output(&response) != 0 || response != 0x00) {
     return -1;
   }
 
-  if (response != 0x00) {
-    return -1;
-  }
-
-  /* Enable the keyboard port. */
+  /* Enable first PS/2 port. */
   if (ps2_write_command(PS2_CMD_ENABLE_PORT1) != 0) {
     return -1;
   }
 
-  /*
-   * Keep interrupts disabled until the keyboard driver
-   * has registered its IRQ handler.
-   */
+  /* Finish controller setup. */
   ps2_config &= (uint8_t)~(
     PS2_CONFIG_IRQ1 |
     PS2_CONFIG_IRQ2 |
