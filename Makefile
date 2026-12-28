@@ -26,6 +26,7 @@ cfiles = \
 	kernel/init.c \
 	kernel/device.c \
 	kernel/shell.c \
+	kernel/input/event.c \
 	mm/page.c \
 	drivers/ports.c \
 	drivers/vga/text.c \
@@ -150,11 +151,23 @@ build/%.asm.o: %.asm
 ####################################################
 
 HOST_CC = gcc
-HOST_CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -I. -fsanitize=address,undefined
+HOST_CFLAGS = -std=c11 -Wall -Wextra -Werror -O2 -I. -fsanitize=address,undefined -g
 
-test: build/tests/frame_state_test
-	$(PRE)./$<
+tests=frame_state_test event_queue_test
 
+test: cleantests $(tests)
+
+cleantests:
+	$(PRE)rm -rf build/tests
+
+frame_state_test: build/tests/frame_state_test
 build/tests/frame_state_test: tests/frame_state_test.c mm/frame_state.h
 	$(PRE)mkdir -p $(dir $@)
-	$(PRE)$(HOST_CC) $(HOST_CFLAGS) $< -o $@
+	$(PRE)$(HOST_CC) $(HOST_CFLAGS) $^ -o $@
+	$(PRE)./$@
+
+event_queue_test: build/tests/event_queue_test
+build/tests/event_queue_test: kernel/input/event.c tests/event_queue_test.c
+	$(PRE)mkdir -p $(dir $@)
+	$(PRE)$(HOST_CC) $(HOST_CFLAGS) $^ -o $@
+	$(PRE)./$@
