@@ -20,8 +20,10 @@
 #define PS2_CMD_DISABLE_PORT1 0xAD
 #define PS2_CMD_ENABLE_PORT1  0xAE
 #define PS2_CMD_DISABLE_PORT2 0xA7
+#define PS2_CMD_ENABLE_PORT2  0xA8
 #define PS2_CMD_SELF_TEST     0xAA
 #define PS2_CMD_TEST_PORT1    0xAB
+#define PS2_CMD_TEST_PORT2    0xA9
 
 /* Keyboard responses */
 #define PS2_KBD_ACK    0xFA
@@ -35,9 +37,12 @@
 #define PS2_CONFIG_IRQ1            (1u << 0)
 #define PS2_CONFIG_IRQ2            (1u << 1)
 #define PS2_CONFIG_CLOCK1_DISABLED (1u << 4)
+#define PS2_CONFIG_CLOCK2_DISABLED (1u << 5)
 #define PS2_CONFIG_TRANSLATION     (1u << 6)
 
 static uint8_t ps2_config;
+static int ps2_second_port_present;
+static int ps2_second_port_usable;
 
 /* Device resources */
 
@@ -237,11 +242,90 @@ static int ps2_controller_setup() {
 }
 
 /*
+ * Detect whether the controller supports a second channel.
+ *
+ * Returns:
+ *   0  - Detection successful
+ *  -1  - Communication error
+ *
+ * The result is written to *present:
+ *   0  - Controller does not support a second channel
+ *   1  - Second channel is supported
+ */
+static int ps2_controller_detect_second_port(int* present) {
+  uint8_t config;
+
+  if (present == 0) {
+    return -1;
+  }
+
+  *present = 0;
+
+  /* Enable second port. */
+  if (ps2_write_command(PS2_CMD_ENABLE_PORT2) != 0) {
+    return -1;
+  }
+
+  /* Read configuration byte. */
+  if (ps2_read_config(&config) != 0) {
+    (void)ps2_write_command(PS2_CMD_DISABLE_PORT2);
+    return -1;
+  }
+
+  /* Check whether the second channel was enabled. */
+  *present = (config & PS2_CONFIG_CLOCK2_DISABLED) == 0;
+
+  /* Disable second port again. */
+  if (ps2_write_command(PS2_CMD_DISABLE_PORT2) != 0) {
+    return -1;
+  }
+
+  /*
+   * Only modify the second-channel interrupt bit if
+   * the controller actually supports a second channel.
+   *
+   * Preserve the clock-disabled state established by 0xA7.
+   */
+  if (*present) {
+    if (ps2_read_config(&config) != 0) {
+      return -1;
+    }
+
+    config &= (uint8_t)~PS2_CONFIG_IRQ2;
+
+    if (ps2_write_config(config) != 0) {
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
+/*
+ * Test the second PS/2 interface.
+ *
+ * Returns 0 on success, -1 otherwise.
+ */
+static int ps2_controller_test_second_port() {
+  uint8_t response;
+
+  if (ps2_write_command(PS2_CMD_TEST_PORT2) != 0) {
+    return -1;
+  }
+
+  if (ps2_read_output(&response) != 0) {
+    return -1;
+  }
+
+  return response == 0x00 ? 0 : -1;
+}
+
+/*
  * Initialize and test the PS/2 controller.
  *
  * Only the first channel is supported for now.
  */
-static int ps2_controller_init(void) {
+static int ps2_controller_init() {
   uint8_t response;
 
   /* Establish initial controller configuration. */
@@ -264,6 +348,20 @@ static int ps2_controller_init(void) {
    */
   if (ps2_controller_setup() != 0) {
     return -1;
+  }
+
+  /* Detect second channel. */
+  if (ps2_controller_detect_second_port(&ps2_second_port_present) != 0) {
+    return -1;
+  }
+
+  /* Test second channel if available. */
+  ps2_second_port_usable = 0;
+
+  if (ps2_second_port_present) {
+    if (ps2_controller_test_second_port() == 0) {
+      ps2_second_port_usable = 1;
+    }
   }
 
   /* Test first PS/2 interface. */
