@@ -71,12 +71,23 @@ qemu_debug_flags = \
 	-d int,cpu_reset,guest_errors \
 	-D build/qemu.log
 
-reset=$(shell tput sgr0)
-green=$(shell tput setaf 2)
-yellow=$(shell tput setaf 3)
-blue=$(shell tput setaf 4)
-purple=$(shell tput setaf 5)
-red=$(shell tput setaf 9)
+
+# Enable colors only when stdout supports terminal output
+ifneq ($(and $(MAKE_TERMOUT),$(if $(NO_COLOR),,1),$(filter-out dumb,$(TERM))),)
+	reset := $(shell tput sgr0 2>/dev/null)
+	green := $(shell tput setaf 2 2>/dev/null)
+	yellow := $(shell tput setaf 3 2>/dev/null)
+	blue := $(shell tput setaf 4 2>/dev/null)
+	purple := $(shell tput setaf 5 2>/dev/null)
+	red := $(shell tput setaf 9 2>/dev/null)
+else
+	reset :=
+	green :=
+	yellow :=
+	blue :=
+	purple :=
+	red :=
+endif
 
 .PHONY: build run debug clean dis check-tools test
 
